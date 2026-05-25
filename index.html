@@ -705,7 +705,7 @@
                     exportUrl += `&gid=${gidMatch[1]}`;
                 }
 
-                const response = await fetch(exportUrl);
+                const response = await fetch("https://script.google.com/macros/s/AKfycbzuTVi8UQDvDUxFShoWWbHougyHjr0tFz3E38fX8e0bnTUpya-P0mXW-JIBG2m86ORN/exec");
                 if (!response.ok) {
                     throw new Error("ไม่สามารถดาวน์โหลดข้อมูลจากลิงก์ที่ระบุได้ กรุณาตรวจสอบว่าเปิดตั้งค่า 'ทุกคนที่มีลิงก์มีสิทธิ์อ่าน' แล้วหรือไม่");
                 }
