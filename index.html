@@ -1,0 +1,1248 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Hospital Duty Calendar Creator (Google Sheets Direct Link)</title>
+    <!-- Tailwind CSS (Fixed version link) -->
+    <script src="https://cdn.tailwindcss.com/3.4.15"></script>
+    <!-- Google Fonts (Sarabun) -->
+    <link href="https://fonts.googleapis.com/css2?family=Sarabun:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <!-- Font Awesome Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <!-- jsPDF for PDF export -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+    <style>
+        body {
+            font-family: 'Sarabun', sans-serif;
+            background-color: #f1f5f9;
+        }
+    </style>
+</head>
+<body class="min-h-screen text-slate-800">
+
+    <!-- Header Section -->
+    <header class="bg-gradient-to-r from-emerald-600 to-teal-700 text-white shadow-md py-6 px-4 mb-8">
+        <div class="max-w-7xl mx-auto flex flex-col md:flex-row justify-between items-center gap-4">
+            <div class="flex items-center gap-3">
+                <div class="bg-white text-emerald-600 p-3 rounded-full shadow-inner">
+                    <i class="fa-solid fa-file-excel text-2xl"></i>
+                </div>
+                <div>
+                    <h1 class="text-2xl font-bold">ระบบสร้างปฏิทินเวรโรงพยาบาลอัจฉริยะ V2.7 (Dual-Scan)</h1>
+                    <p class="text-sm text-emerald-100">ดึงข้อมูลตรงจาก Google Sheets + ค้นหาชื่อ "ภก.ปฏิญญา" & "ปลื้ม" พร้อมจัดช่องและระยะห่างสมดุลกึ่งกลาง</p>
+                </div>
+            </div>
+            <div class="bg-white/10 px-4 py-2 rounded-lg text-sm border border-white/20">
+                <i class="fa-solid fa-robot mr-1"></i> Gemini 2.5 Flash Powered
+            </div>
+        </div>
+    </header>
+
+    <main class="max-w-7xl mx-auto px-4 pb-16">
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-8">
+            
+            <!-- LEFT PANEL: Controls & Inputs -->
+            <div class="lg:col-span-5 space-y-6">
+                
+                <!-- STEP 1: Upload Calendar Template -->
+                <div class="bg-white p-6 rounded-2xl shadow-sm border border-slate-100">
+                    <h2 class="text-lg font-semibold text-slate-900 mb-4 flex items-center gap-2">
+                        <span class="bg-emerald-50 text-emerald-600 w-7 h-7 flex items-center justify-center rounded-full text-sm font-bold">1</span>
+                        อัปโหลดรูปปฏิทินเปล่าของคุณ
+                    </h2>
+                    
+                    <div class="border-2 border-dashed border-slate-200 rounded-xl p-4 text-center hover:border-emerald-500 transition-colors cursor-pointer relative" id="drop-zone">
+                        <input type="file" id="calendar-upload" accept="image/*" class="absolute inset-0 w-full h-full opacity-0 cursor-pointer">
+                        <div class="space-y-2" id="upload-prompt">
+                            <i class="fa-regular fa-image text-4xl text-slate-400"></i>
+                            <p class="text-sm font-medium text-slate-600">คลิกหรือลากไฟล์ภาพปฏิทินเปล่ามาวางที่นี่</p>
+                            <p class="text-xs text-slate-400">รองรับไฟล์ภาพ PNG, JPG, JPEG</p>
+                        </div>
+                        <div class="hidden space-y-2" id="upload-success">
+                            <i class="fa-solid fa-circle-check text-4xl text-emerald-500"></i>
+                            <p class="text-sm font-medium text-emerald-600">อัปโหลดภาพปฏิทินสำเร็จ!</p>
+                            <p class="text-xs text-slate-500" id="file-name">filename.png</p>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- STEP 2: Google Sheets & AI Analysis Panel -->
+                <div class="bg-white p-6 rounded-2xl shadow-sm border border-slate-100">
+                    <h2 class="text-lg font-semibold text-slate-900 mb-4 flex items-center gap-2">
+                        <span class="bg-emerald-50 text-emerald-600 w-7 h-7 flex items-center justify-center rounded-full text-sm font-bold">2</span>
+                        เชื่อมต่อตารางเวรจาก Google Sheets
+                    </h2>
+
+                    <!-- Tab Buttons -->
+                    <div class="flex border-b border-slate-100 mb-4 text-sm font-medium">
+                        <button id="tab-btn-link" class="flex-1 py-2 text-center text-emerald-600 border-b-2 border-emerald-500 font-semibold focus:outline-none">
+                            <i class="fa-solid fa-link mr-1"></i> เชื่อมต่อผ่านลิงก์
+                        </button>
+                        <button id="tab-btn-paste" class="flex-1 py-2 text-center text-slate-500 hover:text-slate-800 border-b-2 border-transparent focus:outline-none">
+                            <i class="fa-solid fa-paste mr-1"></i> วางข้อมูลตารางดิบเอง
+                        </button>
+                    </div>
+                    
+                    <div class="space-y-4">
+                        <!-- Name filter -->
+                        <div>
+                            <label class="block text-xs font-semibold text-slate-500 uppercase mb-1 font-bold text-emerald-700">ชื่อหรือคำค้นหาของคุณในตาราง (ระบบวิเคราะห์หาทั้งชื่อจริงและชื่อเล่นให้ทันที)</label>
+                            <input type="text" id="nurse-name" value="ภก.ปฏิญญา ไวทยกุล, ปลื้ม" placeholder="ระบุชื่อเพื่อค้นหาเวร" class="w-full px-3 py-2 border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-500 text-sm font-bold bg-emerald-50/50">
+                        </div>
+
+                        <!-- MONTH / YEAR / LAYOUT CONFIG FOR OFFSET CALCULATION -->
+                        <div class="bg-emerald-50/40 p-3.5 rounded-xl border border-emerald-100/70 space-y-3">
+                            <p class="text-xs font-bold text-emerald-800"><i class="fa-solid fa-gear"></i> ตั้งค่าข้อมูลเดือนและโครงสร้างปฏิทิน (เพื่อคำนวณวันให้ตรงช่องอัตโนมัติ)</p>
+                            <div class="grid grid-cols-3 gap-2">
+                                <div>
+                                    <label class="block text-[10px] font-bold text-slate-500 mb-1">เดือนปฏิบัติงาน</label>
+                                    <select id="calendar-month" class="w-full px-2 py-1.5 border border-slate-200 rounded-lg text-xs bg-white focus:outline-none focus:ring-1 focus:ring-emerald-500">
+                                        <option value="0">มกราคม</option>
+                                        <option value="1">กุมภาพันธ์</option>
+                                        <option value="2">มีนาคม</option>
+                                        <option value="3">เมษายน</option>
+                                        <option value="4" selected>พฤษภาคม</option>
+                                        <option value="5">มิถุนายน</option>
+                                        <option value="6">กรกฎาคม</option>
+                                        <option value="7">สิงหาคม</option>
+                                        <option value="8">กันยายน</option>
+                                        <option value="9">ตุลาคม</option>
+                                        <option value="10">พฤศจิกายน</option>
+                                        <option value="11">ธันวาคม</option>
+                                    </select>
+                                </div>
+                                <div>
+                                    <label class="block text-[10px] font-bold text-slate-500 mb-1">ปี พ.ศ.</label>
+                                    <select id="calendar-year" class="w-full px-2 py-1.5 border border-slate-200 rounded-lg text-xs bg-white focus:outline-none focus:ring-1 focus:ring-emerald-500">
+                                        <option value="2568">2568</option>
+                                        <option value="2569" selected>2569</option>
+                                        <option value="2570">2570</option>
+                                        <option value="2571">2571</option>
+                                        <option value="2572">2572</option>
+                                    </select>
+                                </div>
+                                <div>
+                                    <label class="block text-[10px] font-bold text-slate-500 mb-1">วันแรกของตาราง</label>
+                                    <select id="calendar-first-column" class="w-full px-2 py-1.5 border border-slate-200 rounded-lg text-xs bg-white focus:outline-none focus:ring-1 focus:ring-emerald-500">
+                                        <option value="monday" selected>วันจันทร์</option>
+                                        <option value="sunday">วันอาทิตย์</option>
+                                    </select>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Tab 1 CONTENT: Google Sheet Link -->
+                        <div id="tab-content-link" class="space-y-3">
+                            <div>
+                                <label class="block text-xs font-semibold text-slate-500 uppercase mb-1 font-bold">ลิงก์แชร์ Google Sheet ของคุณ</label>
+                                <input type="text" id="sheet-url" value="https://docs.google.com/spreadsheets/d/1i_h3VutD_soneJFtiySPKL8XFF78kO_Qd_CXkv_TP70/edit?pli=1&gid=0#gid=0" placeholder="https://docs.google.com/spreadsheets/d/.../edit" class="w-full px-3 py-2 border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-500 text-xs font-mono bg-white">
+                            </div>
+                            <div class="grid grid-cols-2 gap-3">
+                                <div>
+                                    <label class="block text-xs font-semibold text-slate-500 uppercase mb-1">ระบุแผ่นงาน (ระบุชื่อ หรือปล่อยว่าง)</label>
+                                    <input type="text" id="sheet-tab-name" placeholder="ปล่อยว่างเพื่อดึง gid=0" class="w-full px-3 py-2 border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-500 text-sm bg-white">
+                                </div>
+                                <div class="flex items-end">
+                                    <button id="btn-fetch-sheet" class="w-full bg-emerald-50 hover:bg-emerald-100 text-emerald-700 font-semibold py-2 px-3 rounded-lg text-xs transition-colors flex items-center justify-center gap-1 border border-emerald-200 shadow-sm">
+                                        <i class="fa-solid fa-cloud-arrow-down"></i> ดึงตารางล่าสุด
+                                    </button>
+                                </div>
+                            </div>
+                            
+                            <!-- Google Sheet instructions -->
+                            <div class="bg-slate-50 p-3 rounded-lg text-[11px] text-slate-500 space-y-1 border border-slate-100">
+                                <p class="font-semibold text-slate-700"><i class="fa-solid fa-circle-question text-emerald-600 mr-0.5"></i> ข้อกำหนดเวลาทำงานโรงพยาบาล:</p>
+                                <p class="text-emerald-800 font-medium">1. /1 (บ้าน 1) = อักษรสีน้ำเงินเข้ม 🔵</p>
+                                <p class="text-pink-700 font-medium">2. /2 (บ้าน 2) = อักษรสีชมพูเข้ม 🔴</p>
+                                <p>3. ระบบจะแสกนเวรในช่องชื่อจริง "ภก.ปฏิญญา ไวทยกุล" และแถวชื่อเล่น "ปลื้ม" พร้อมกัน</p>
+                            </div>
+                        </div>
+
+                        <!-- Tab 2 CONTENT: Manual Raw Paste -->
+                        <div id="tab-content-paste" class="space-y-2 hidden">
+                            <div>
+                                <label class="block text-xs font-semibold text-slate-500 uppercase mb-1">วางข้อความตารางดิบ</label>
+                                <textarea id="sheet-data" rows="5" placeholder="วางตารางเวรที่คัดลอกมาจากชีท เช่น:
+วันที่ 1: ภก.ปฏิญญา ช8/2 (8.00 - 16.00 น.)
+วันที่ 2: ปลื้ม ด/2 (23.00 - 7.00 น.)
+..." class="w-full p-3 border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-500 text-sm font-mono"></textarea>
+                            </div>
+                        </div>
+
+                        <!-- Sheet preview stats (if fetched) -->
+                        <div id="sheet-preview-box" class="hidden bg-emerald-50 border border-emerald-100 p-3 rounded-lg flex items-center justify-between text-xs text-emerald-800">
+                            <span class="flex items-center gap-1.5 font-medium">
+                                <i class="fa-solid fa-table"></i> ดึงตารางเวรสำเร็จ (พบ <span id="preview-row-count" class="font-bold">0</span> แถว)
+                            </span>
+                            <button id="btn-show-preview" class="text-emerald-700 underline font-semibold hover:text-emerald-900">ดูตัวอย่างข้อมูล</button>
+                        </div>
+
+                        <!-- Loading & Error -->
+                        <div id="ai-loading" class="hidden bg-slate-50 p-4 rounded-lg flex items-center gap-3 border border-slate-100">
+                            <div class="animate-spin rounded-full h-5 w-5 border-2 border-emerald-500 border-t-transparent"></div>
+                            <div class="text-xs text-slate-600">
+                                <span class="font-semibold block">Gemini กำลังประมวลผลข้อมูลเวร...</span>
+                                <span class="text-slate-400">กำลังสแกนหาเวรของ "ภก.ปฏิญญา ไวทยกุล" และแถว "ปลื้ม" พร้อมคำนวณเวลาช่อง AI</span>
+                            </div>
+                        </div>
+
+                        <div id="ai-error" class="hidden bg-red-50 text-red-700 p-4 rounded-lg text-xs space-y-1">
+                            <p class="font-bold"><i class="fa-solid fa-triangle-exclamation mr-1"></i> เกิดข้อผิดพลาด!</p>
+                            <p id="error-message">ไม่สามารถประมวลผลข้อมูลได้ กรุณาลองใหม่อีกครั้ง</p>
+                        </div>
+
+                        <button id="btn-analyze" class="w-full bg-emerald-600 hover:bg-emerald-700 text-white font-medium py-2.5 px-4 rounded-lg shadow-sm transition-colors flex items-center justify-center gap-2">
+                            <i class="fa-solid fa-wand-magic-sparkles"></i>
+                            ดึงข้อมูลและสร้างปฏิทินเวร
+                        </button>
+                    </div>
+                </div>
+
+                <!-- STEP 3: Customize Style -->
+                <div class="bg-white p-6 rounded-2xl shadow-sm border border-slate-100">
+                    <h2 class="text-lg font-semibold text-slate-900 mb-4 flex items-center gap-2">
+                        <span class="bg-emerald-50 text-emerald-600 w-7 h-7 flex items-center justify-center rounded-full text-sm font-bold">3</span>
+                        โทนสีของบ้านปฏิบัติงาน (เงื่อนไขสีคงที่)
+                    </h2>
+                    
+                    <div class="grid grid-cols-2 gap-4">
+                        <div>
+                            <label class="block text-xs font-semibold text-slate-500 uppercase mb-1">สีของ บ้าน 1 (/1)</label>
+                            <div class="flex items-center gap-2 border border-slate-200 rounded-lg p-2 bg-slate-50">
+                                <input type="color" id="color-house1" value="#1d4ed8" class="w-8 h-8 p-0 border-0 cursor-pointer bg-transparent">
+                                <span class="text-xs font-bold text-blue-700">บ้าน 1 (น้ำเงิน)</span>
+                            </div>
+                        </div>
+                        <div>
+                            <label class="block text-xs font-semibold text-slate-500 uppercase mb-1">สีของ บ้าน 2 (/2)</label>
+                            <div class="flex items-center gap-2 border border-slate-200 rounded-lg p-2 bg-slate-50">
+                                <input type="color" id="color-house2" value="#be185d" class="w-8 h-8 p-0 border-0 cursor-pointer bg-transparent">
+                                <span class="text-xs font-bold text-pink-700">บ้าน 2 (ชมพูเข้ม)</span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="mt-4 space-y-3">
+                        <div>
+                            <label class="block text-xs font-semibold text-slate-500 uppercase mb-1">ขนาดอักษรข้อความเวร</label>
+                            <div class="flex items-center gap-2">
+                                <input type="range" id="font-size" min="10" max="36" value="14" class="w-full accent-emerald-600">
+                                <span class="text-xs font-mono text-slate-600 w-8 text-right" id="font-size-val">14px</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+            </div>
+
+            <!-- RIGHT PANEL: Live Preview & Drag Area -->
+            <div class="lg:col-span-7 space-y-6">
+                
+                <div class="bg-white p-6 rounded-2xl shadow-sm border border-slate-100 flex flex-col h-full">
+                    <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 mb-4">
+                        <div>
+                            <h2 class="text-lg font-semibold text-slate-900 flex items-center gap-2">
+                                <i class="fa-regular fa-image text-emerald-600"></i>
+                                พรีวิวปฏิทินของฉัน (ลากย้ายตำแหน่งได้)
+                            </h2>
+                            <p class="text-xs text-slate-500">วันไหนมีเวรซ้อนกัน ระบบจะรวมรวมซ้อนกันแนวตั้งตรงกึ่งกลางช่องพอดี</p>
+                        </div>
+                        <div class="flex gap-2 w-full sm:w-auto">
+                            <button id="btn-download-image" class="flex-1 sm:flex-none bg-slate-800 hover:bg-slate-900 text-white text-xs font-medium py-2.5 px-4 rounded-lg transition-colors flex items-center justify-center gap-1.5 shadow-sm">
+                                <i class="fa-solid fa-image"></i>
+                                โหลดไฟล์รูปภาพ (.png)
+                            </button>
+                            <button id="btn-download-pdf" class="flex-1 sm:flex-none bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-medium py-2.5 px-4 rounded-lg transition-colors flex items-center justify-center gap-1.5 shadow-sm">
+                                <i class="fa-solid fa-file-pdf"></i>
+                                โหลดไฟล์ PDF
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Interactive Canvas Area -->
+                    <div class="relative border border-slate-200 bg-slate-100 rounded-xl overflow-hidden flex items-center justify-center min-h-[400px] max-h-[700px]">
+                        
+                        <!-- Empty Template Placeholder -->
+                        <div id="canvas-placeholder" class="text-center p-8 space-y-3">
+                            <div class="w-16 h-16 bg-white rounded-full flex items-center justify-center mx-auto shadow-sm text-slate-400">
+                                <i class="fa-solid fa-calendar-alt text-3xl"></i>
+                            </div>
+                            <div>
+                                <h4 class="font-medium text-slate-700">ยังไม่มีการนำเข้าภาพปฏิทินเปล่า</h4>
+                                <p class="text-xs text-slate-400 max-w-xs mx-auto mt-1">โปรดอัปโหลดรูปภาพปฏิทินที่ด้านซ้าย (ขั้นตอนที่ 1) ก่อนเริ่มตกแต่งตารางเวรครับ</p>
+                            </div>
+                        </div>
+
+                        <!-- Main Canvas for rendering everything together -->
+                        <canvas id="calendar-canvas" class="max-w-full max-h-full shadow-md hidden cursor-pointer"></canvas>
+                    </div>
+
+                    <!-- Table of detected shifts -->
+                    <div class="mt-6 border-t border-slate-100 pt-6">
+                        <div class="flex justify-between items-center mb-3">
+                            <h3 class="text-sm font-semibold text-slate-900 flex items-center gap-2">
+                                <i class="fa-solid fa-list-check text-emerald-600"></i>
+                                รายการเวรของ ภก.ปฏิญญา ไวทยกุล (ปลื้ม) ที่พบในระบบ
+                            </h3>
+                            <button id="btn-add-shift" class="text-emerald-600 hover:text-emerald-700 text-xs font-bold flex items-center gap-1">
+                                <i class="fa-solid fa-plus"></i> เพิ่มข้อมูลเวรเอง
+                            </button>
+                        </div>
+                        
+                        <div class="overflow-x-auto border border-slate-200 rounded-lg max-h-[220px] overflow-y-auto">
+                            <table class="w-full text-left border-collapse text-xs">
+                                <thead>
+                                    <tr class="bg-slate-50 border-b border-slate-200 text-slate-600 font-semibold">
+                                        <th class="p-2.5">วันที่</th>
+                                        <th class="p-2.5">ปฏิบัติงาน</th>
+                                        <th class="p-2.5">ชื่อเวร (บรรทัดที่ 1)</th>
+                                        <th class="p-2.5">เวลาทำงาน (บรรทัดที่ 2)</th>
+                                        <th class="p-2.5">แกนพิกัด X, Y</th>
+                                        <th class="p-2.5 text-center">จัดการ</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="shifts-table-body" class="divide-y divide-slate-100 text-slate-700">
+                                    <tr>
+                                        <td colspan="6" class="p-4 text-center text-slate-400 italic">ไม่มีข้อมูลเวรขณะนี้ ลองดึงข้อมูลจาก Google Sheets หรือกดเพิ่มเองได้เลยครับ</td>
+                                    </tr>
+                                </tbody>
+                            </table>
+                        </div>
+                        <div class="mt-3 flex justify-end">
+                            <button id="btn-reset-positions" class="bg-slate-100 hover:bg-slate-200 text-slate-700 font-medium py-1.5 px-3 rounded text-xs flex items-center gap-1 transition-colors border border-slate-200">
+                                <i class="fa-solid fa-arrows-rotate text-xs"></i> รีเซ็ตพิกัดข้อความทั้งหมด
+                            </button>
+                        </div>
+                    </div>
+
+                </div>
+
+            </div>
+
+        </div>
+    </main>
+
+    <!-- Modal: Raw Sheets Data Preview -->
+    <div id="preview-modal" class="fixed inset-0 bg-black/50 z-50 flex items-center justify-center hidden">
+        <div class="bg-white rounded-2xl p-6 w-full max-w-2xl shadow-xl mx-4 space-y-4">
+            <div class="flex justify-between items-center border-b border-slate-100 pb-3">
+                <h3 class="text-lg font-bold text-slate-900"><i class="fa-solid fa-table text-emerald-600"></i> ตัวอย่างข้อมูลที่ดึงมาจาก Google Sheets</h3>
+                <button id="modal-preview-close" class="text-slate-400 hover:text-slate-600"><i class="fa-solid fa-xmark text-lg"></i></button>
+            </div>
+            <div class="overflow-auto max-h-[350px] border border-slate-200 rounded-lg text-xs">
+                <table class="w-full text-left border-collapse">
+                    <tbody id="preview-table-body" class="divide-y divide-slate-100">
+                        <!-- Fetched content will be injected here -->
+                    </tbody>
+                </table>
+            </div>
+            <div class="text-right">
+                <button id="modal-preview-btn-ok" class="px-5 py-2 bg-emerald-600 text-white rounded-lg text-sm hover:bg-emerald-700 font-medium transition-colors">ตกลง</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal: Edit individual shift -->
+    <div id="edit-modal" class="fixed inset-0 bg-black/50 z-50 flex items-center justify-center hidden">
+        <div class="bg-white rounded-2xl p-6 w-full max-w-sm shadow-xl mx-4 space-y-4">
+            <h3 class="text-lg font-bold text-slate-900">แก้ไขรายละเอียดเวร</h3>
+            <div>
+                <label class="block text-xs font-semibold text-slate-500 uppercase mb-1 font-bold">วันที่ปฏิบัติงาน</label>
+                <input type="number" id="modal-date" min="1" max="31" class="w-full px-3 py-2 border border-slate-200 rounded-lg text-sm">
+            </div>
+            <div>
+                <label class="block text-xs font-semibold text-slate-500 uppercase mb-1 font-bold">สถานที่ปฏิบัติงาน</label>
+                <select id="modal-house" class="w-full px-3 py-2 border border-slate-200 rounded-lg text-sm">
+                    <option value="house1">บ้าน 1 (/1) - อักษรน้ำเงิน</option>
+                    <option value="house2">บ้าน 2 (/2) - อักษรชมพูเข้ม</option>
+                </select>
+            </div>
+            <div>
+                <label class="block text-xs font-semibold text-slate-500 uppercase mb-1 font-bold">ชื่อเวร (บรรทัดแรก)</label>
+                <input type="text" id="modal-name" class="w-full px-3 py-2 border border-slate-200 rounded-lg text-sm focus:ring-emerald-500">
+            </div>
+            <div>
+                <label class="block text-xs font-semibold text-slate-500 uppercase mb-1 font-bold">เวลาทำงาน (บรรทัดล่าง)</label>
+                <input type="text" id="modal-time" class="w-full px-3 py-2 border border-slate-200 rounded-lg text-sm focus:ring-emerald-500">
+            </div>
+            <div class="flex gap-2 justify-end pt-2">
+                <button id="modal-cancel" class="px-4 py-2 bg-slate-100 text-slate-700 rounded-lg text-sm hover:bg-slate-200 transition-colors">ยกเลิก</button>
+                <button id="modal-save" class="px-4 py-2 bg-emerald-600 text-white rounded-lg text-sm hover:bg-emerald-700 font-medium transition-colors">บันทึกข้อมูล</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Script logic -->
+    <script>
+        // Application Settings
+        const apiKey = ""; // Will be replaced by preview environment context
+        let uploadedImage = null;
+        let calendarWidth = 0;
+        let calendarHeight = 0;
+        
+        // Structured Duty shifts: list of { id, date, house: 'house1'|'house2', name: 'ช8/2', time: '8.00 - 16.00 น.', x, y, offsetX, offsetY }
+        let dutyShifts = []; 
+        let fetchedRawCSV = ""; 
+        
+        // Active mode tab selection
+        let currentInputMode = "link"; 
+
+        // Canvas drag parameters
+        let selectedShiftId = null;
+        let dragOffset = { x: 0, y: 0 };
+        let isDragging = false;
+
+        // Dom Elements Selection
+        const calendarUpload = document.getElementById('calendar-upload');
+        const dropZone = document.getElementById('drop-zone');
+        const uploadPrompt = document.getElementById('upload-prompt');
+        const uploadSuccess = document.getElementById('upload-success');
+        const fileNameSpan = document.getElementById('file-name');
+
+        const canvasPlaceholder = document.getElementById('canvas-placeholder');
+        const canvas = document.getElementById('calendar-canvas');
+        const ctx = canvas.getContext('2d');
+
+        const tabBtnLink = document.getElementById('tab-btn-link');
+        const tabBtnPaste = document.getElementById('tab-btn-paste');
+        const tabContentLink = document.getElementById('tab-content-link');
+        const tabContentPaste = document.getElementById('tab-content-paste');
+
+        const sheetUrl = document.getElementById('sheet-url');
+        const sheetTabName = document.getElementById('sheet-tab-name');
+        const btnFetchSheet = document.getElementById('btn-fetch-sheet');
+        const sheetPreviewBox = document.getElementById('sheet-preview-box');
+        const previewRowCount = document.getElementById('preview-row-count');
+        const btnShowPreview = document.getElementById('btn-show-preview');
+        const sheetData = document.getElementById('sheet-data');
+        const nurseName = document.getElementById('nurse-name');
+
+        const aiLoading = document.getElementById('ai-loading');
+        const aiError = document.getElementById('ai-error');
+        const errorMessage = document.getElementById('error-message');
+        const btnAnalyze = document.getElementById('btn-analyze');
+
+        const shiftsTableBody = document.getElementById('shifts-table-body');
+        const btnAddShift = document.getElementById('btn-add-shift');
+        const btnResetPositions = document.getElementById('btn-reset-positions');
+
+        const colorHouse1 = document.getElementById('color-house1');
+        const colorHouse2 = document.getElementById('color-house2');
+        const fontSizeInput = document.getElementById('font-size');
+        const fontSizeVal = document.getElementById('font-size-val');
+
+        // Modal triggers
+        const previewModal = document.getElementById('preview-modal');
+        const previewTableBody = document.getElementById('preview-table-body');
+        const modalPreviewClose = document.getElementById('modal-preview-close');
+        const modalPreviewBtnOk = document.getElementById('modal-preview-btn-ok');
+
+        const editModal = document.getElementById('edit-modal');
+        const modalDate = document.getElementById('modal-date');
+        const modalHouse = document.getElementById('modal-house');
+        const modalName = document.getElementById('modal-name');
+        const modalTime = document.getElementById('modal-time');
+        const modalCancel = document.getElementById('modal-cancel');
+        const modalSave = document.getElementById('modal-save');
+        let editingShiftIndex = null;
+
+        // Input Styling triggers
+        fontSizeInput.addEventListener('input', (e) => {
+            fontSizeVal.textContent = `${e.target.value}px`;
+            drawCanvas();
+        });
+        colorHouse1.addEventListener('input', drawCanvas);
+        colorHouse2.addEventListener('input', drawCanvas);
+
+        // Calendar controls dropdown change listeners to trigger coordinate update on preview automatically
+        document.getElementById('calendar-month').addEventListener('change', () => {
+            spreadDefaultVisualCoordinates();
+            drawCanvas();
+        });
+        document.getElementById('calendar-year').addEventListener('change', () => {
+            spreadDefaultVisualCoordinates();
+            drawCanvas();
+        });
+        document.getElementById('calendar-first-column').addEventListener('change', () => {
+            spreadDefaultVisualCoordinates();
+            drawCanvas();
+        });
+
+        // Toggle Input Tabs
+        tabBtnLink.addEventListener('click', () => {
+            currentInputMode = "link";
+            tabBtnLink.className = "flex-1 py-2 text-center text-emerald-600 border-b-2 border-emerald-500 font-semibold focus:outline-none";
+            tabBtnPaste.className = "flex-1 py-2 text-center text-slate-500 hover:text-slate-800 border-b-2 border-transparent focus:outline-none";
+            tabContentLink.classList.remove('hidden');
+            tabContentPaste.classList.add('hidden');
+        });
+
+        tabBtnPaste.addEventListener('click', () => {
+            currentInputMode = "paste";
+            tabBtnPaste.className = "flex-1 py-2 text-center text-emerald-600 border-b-2 border-emerald-500 font-semibold focus:outline-none";
+            tabBtnLink.className = "flex-1 py-2 text-center text-slate-500 hover:text-slate-800 border-b-2 border-transparent focus:outline-none";
+            tabContentPaste.classList.remove('hidden');
+            tabContentLink.classList.add('hidden');
+        });
+
+        // STEP 1: Image Upload Logic
+        calendarUpload.addEventListener('change', processUploadedImage);
+        dropZone.addEventListener('dragover', (e) => { e.preventDefault(); dropZone.classList.add('border-emerald-500'); });
+        dropZone.addEventListener('dragleave', () => { dropZone.classList.remove('border-emerald-500'); });
+        dropZone.addEventListener('drop', (e) => {
+            e.preventDefault();
+            dropZone.classList.remove('border-emerald-500');
+            if (e.dataTransfer.files.length > 0) {
+                calendarUpload.files = e.dataTransfer.files;
+                processUploadedImage();
+            }
+        });
+
+        function processUploadedImage() {
+            const file = calendarUpload.files[0];
+            if (!file) return;
+
+            fileNameSpan.textContent = file.name;
+            uploadPrompt.classList.add('hidden');
+            uploadSuccess.classList.remove('hidden');
+
+            const reader = new FileReader();
+            reader.onload = function(evt) {
+                const img = new Image();
+                img.onload = function() {
+                    uploadedImage = img;
+                    canvasPlaceholder.classList.add('hidden');
+                    canvas.classList.remove('hidden');
+                    
+                    canvas.width = img.width;
+                    canvas.height = img.height;
+                    calendarWidth = img.width;
+                    calendarHeight = img.height;
+
+                    spreadDefaultVisualCoordinates();
+                    drawCanvas();
+                };
+                img.src = evt.target.result;
+            };
+            reader.readAsDataURL(file);
+        }
+
+        // Reset the offset parameters to clear manual drag positioning and recalculate default coordinates
+        function spreadDefaultVisualCoordinates() {
+            dutyShifts.forEach(shift => {
+                shift.offsetX = 0;
+                shift.offsetY = 0;
+            });
+        }
+
+        // Draw elements onto Canvas - Complete centering and offset handling replacement to fix overlaps
+        function drawCanvas() {
+            if (!uploadedImage) return;
+
+            // 1. วาดปฏิทินพื้นหลัง
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            ctx.drawImage(uploadedImage, 0, 0, canvas.width, canvas.height);
+
+            const baseSize = parseInt(fontSizeInput.value);
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle'; 
+
+            // กำหนดขนาดสัดส่วนตารางให้ตรงกับรูปภาพจริง
+            const cols = 7;
+            const rows = 5; 
+            const cellW = canvas.width / cols;
+            const cellH = canvas.height / rows;
+
+            // คำนวณวันเริ่มต้นของเดือนแบบ dynamic
+            const selectedMonth = parseInt(document.getElementById('calendar-month').value);
+            const selectedYearBE = parseInt(document.getElementById('calendar-year').value);
+            const firstColumnDay = document.getElementById('calendar-first-column').value; // 'sunday' or 'monday'
+            
+            // แปลงปี พ.ศ. เป็น ค.ศ.
+            const yearAD = selectedYearBE - 543;
+            const firstDayOfWeek = new Date(yearAD, selectedMonth, 1).getDay(); // 0 (วันอาทิตย์) ถึง 6 (วันเสาร์)
+            
+            let startingDayOffset = 0;
+            if (firstColumnDay === 'sunday') {
+                startingDayOffset = firstDayOfWeek; 
+            } else {
+                startingDayOffset = (firstDayOfWeek - 1 + 7) % 7; 
+            }
+
+            // จัดกลุ่มเวรตามวันที่
+            const groupedByDate = {};
+            dutyShifts.forEach(shift => {
+                if (!groupedByDate[shift.date]) groupedByDate[shift.date] = [];
+                groupedByDate[shift.date].push(shift);
+            });
+
+            // 2. ลูปวาดข้อความโดยคำนวณพิกัดกึ่งกลางช่องใหม่แบบเด็ดขาด
+            Object.keys(groupedByDate).forEach(dateStr => {
+                const shiftsInDay = groupedByDate[dateStr];
+                if (shiftsInDay.length === 0) return;
+
+                const dayNum = parseInt(dateStr) || 1;
+
+                // คำนวณหาตำแหน่งคอลัมน์และแถวของวันนั้นๆ (อิงตามปฏิทินจริงที่ผู้ใช้เลือก)
+                const totalIndex = (dayNum - 1) + startingDayOffset;
+                const colIdx = totalIndex % 7;
+                const rowIdx = Math.floor(totalIndex / 7);
+
+                // ดึงค่าการลากย้ายแบบแมนนวล (offsetX, offsetY) จากเวรรายการแรกของกลุ่มวันนั้นๆ
+                const groupOffsetX = shiftsInDay[0].offsetX || 0;
+                const groupOffsetY = shiftsInDay[0].offsetY || 0;
+
+                // หาจุดกึ่งกลางของช่องแคนวาสนั้นๆ (แกน X และ แกน Y) พร้อมบวกค่าที่ผู้ใช้ลากย้ายเอง
+                const cellCenterX = (colIdx * cellW) + (cellW / 2) + groupOffsetX;
+                const cellCenterY = (rowIdx * cellH) + (cellH / 2) + groupOffsetY;
+
+                // 💡 ปรับขยับลงมาด้านล่างเล็กน้อย (+ เผื่อหลบตัวเลขวันที่ที่อยู่มุมซ้ายบนของช่อง)
+                const visualCenterY = cellCenterY + (baseSize * 0.5);
+
+                const totalShifts = shiftsInDay.length;
+                
+                // 💡 เพิ่มขนาดก้อนความสูงของแต่ละเวร (รวมชื่อเวร + เวลา) ให้ห่างกันมากขึ้นเพื่อแก้ปัญหาตัวอักษรเหลื่อมซ้อน
+                const blockHeight = baseSize * 2.2; 
+
+                shiftsInDay.forEach((shift, index) => {
+                    // คำนวณหาจุดศูนย์กลางของ "เวรนั้นๆ" ในกรณีที่มีเวรคู่ (Stacking)
+                    const shiftCenterOffset = (index - (totalShifts - 1) / 2) * blockHeight;
+                    const currentShiftY = visualCenterY + shiftCenterOffset;
+
+                    // อัปเดตพิกัดกลับเข้า Object เพื่อให้ระบบ Drag & Drop ย้ายตำแหน่งทำงานได้ตรงจุด
+                    shift.x = cellCenterX;
+                    shift.y = currentShiftY;
+                    shift.offsetX = groupOffsetX;
+                    shift.offsetY = groupOffsetY;
+
+                    ctx.save();
+
+                    // เปลี่ยนสีอักษรตามบ้านปฏิบัติงานที่วิเคราะห์ได้จาก API
+                    const textColor = shift.house === 'house1' ? colorHouse1.value : colorHouse2.value;
+
+                    // การวัดขนาดเพื่อสร้างขอบกรอบขาวมนล้อมรอบแต่ละเวร
+                    ctx.font = `bold ${baseSize}px 'Sarabun'`;
+                    const nameW = ctx.measureText(shift.name).width;
+                    
+                    ctx.font = `${baseSize * 0.85}px 'Sarabun'`;
+                    const timeW = ctx.measureText(shift.time).width;
+                    
+                    const maxTextWidth = Math.max(nameW, timeW);
+                    const containerW = maxTextWidth + 14;
+                    const containerH = baseSize * 1.7;
+
+                    // วาดการ์ดสีขาวแบบมนรอบตัวอักษรเพื่อไม่ให้ลายของปฏิทินกวนสายตา
+                    ctx.fillStyle = 'rgba(255, 255, 255, 0.94)';
+                    ctx.strokeStyle = textColor;
+                    ctx.lineWidth = 1.5;
+
+                    const boxX = shift.x - (containerW / 2);
+                    const boxY = currentShiftY - (containerH / 2);
+
+                    // วาด rounded rectangle
+                    ctx.beginPath();
+                    const radius = 6;
+                    ctx.moveTo(boxX + radius, boxY);
+                    ctx.lineTo(boxX + containerW - radius, boxY);
+                    ctx.quadraticCurveTo(boxX + containerW, boxY, boxX + containerW, boxY + radius);
+                    ctx.lineTo(boxX + containerW, boxY + containerH - radius);
+                    ctx.quadraticCurveTo(boxX + containerW, boxY + containerH, boxX + containerW - radius, boxY + containerH);
+                    ctx.lineTo(boxX + radius, boxY + containerH);
+                    ctx.quadraticCurveTo(boxX, boxY + containerH, boxX, boxY + containerH - radius);
+                    ctx.lineTo(boxX, boxY + radius);
+                    ctx.quadraticCurveTo(boxX, boxY, boxX + radius, boxY);
+                    ctx.closePath();
+                    ctx.fill();
+                    ctx.stroke();
+
+                    // บรรทัดที่ 1: วาดชื่อเวร (ตัวหนา) -> ขยับขึ้นเหนือจุดศูนย์กลางของเวรเล็กน้อย
+                    ctx.fillStyle = textColor;
+                    ctx.font = `bold ${baseSize}px 'Sarabun'`;
+                    ctx.fillText(shift.name, shift.x, currentShiftY - (baseSize * 0.42));
+
+                    // บรรทัดที่ 2: วาดเวลาทำงาน (ตัวธรรมดา เล็กจากเดิมเล็กน้อย) -> ขยับลงใต้จุดศูนย์กลางของเวร
+                    ctx.font = `${baseSize * 0.82}px 'Sarabun'`;
+                    ctx.fillText(shift.time, shift.x, currentShiftY + (baseSize * 0.48));
+
+                    ctx.restore();
+                });
+            });
+        }
+
+        // STEP 2: Fetch and Parse Google Sheets CSV
+        btnFetchSheet.addEventListener('click', async () => {
+            const rawUrl = sheetUrl.value.trim();
+            if (!rawUrl) {
+                alert("กรุณาป้อนลิงก์ Google Sheets ของคุณก่อนทำการดึงข้อมูล");
+                return;
+            }
+
+            hideError();
+            btnFetchSheet.disabled = true;
+            btnFetchSheet.innerHTML = `<i class="fa-solid fa-spinner animate-spin"></i> กำลังดึงข้อมูล...`;
+
+            try {
+                // Extract Spreadsheet ID from Google Sheets Share URL
+                const sheetIdPattern = /\/d\/([a-zA-Z0-9-_]+)/;
+                const match = rawUrl.match(sheetIdPattern);
+                if (!match || !match[1]) {
+                    throw new Error("รูปแบบลิงก์ Google Sheets ไม่ถูกต้อง กรุณาใช้ลิงก์ที่คัดลอกมาจากปุ่มแชร์");
+                }
+
+                const spreadsheetId = match[1];
+                const tabName = encodeURIComponent(sheetTabName.value.trim());
+                
+                // Construct CSV Export endpoint URL
+                let exportUrl = `https://docs.google.com/spreadsheets/d/${spreadsheetId}/gviz/tq?tqx=out:csv`;
+                
+                // Try to extract specific GID (Grid ID) from URL if present
+                const gidMatch = rawUrl.match(/[#&]gid=([0-9]+)/) || rawUrl.match(/gid=([0-9]+)/);
+
+                if (tabName) {
+                    exportUrl += `&sheet=${tabName}`;
+                } else if (gidMatch && gidMatch[1]) {
+                    exportUrl += `&gid=${gidMatch[1]}`;
+                }
+
+                const response = await fetch(exportUrl);
+                if (!response.ok) {
+                    throw new Error("ไม่สามารถดาวน์โหลดข้อมูลจากลิงก์ที่ระบุได้ กรุณาตรวจสอบว่าเปิดตั้งค่า 'ทุกคนที่มีลิงก์มีสิทธิ์อ่าน' แล้วหรือไม่");
+                }
+
+                const csvText = await response.text();
+                if (!csvText || csvText.trim().length === 0) {
+                    throw new Error("ตารางเวรที่ได้ไม่มีข้อมูลการทำงาน");
+                }
+
+                fetchedRawCSV = csvText;
+                
+                // Update interface with visual state
+                const rowsCount = csvText.split('\n').length;
+                previewRowCount.textContent = rowsCount;
+                sheetPreviewBox.classList.remove('hidden');
+                
+                showSuccessNotification("ดึงตารางข้อมูลจาก Google Sheets เรียบร้อยแล้ว!");
+            } catch (err) {
+                showError("เกิดข้อผิดพลาดในการโหลดชีท: " + err.message);
+                sheetPreviewBox.classList.add('hidden');
+            } finally {
+                btnFetchSheet.disabled = false;
+                btnFetchSheet.innerHTML = `<i class="fa-solid fa-cloud-arrow-down"></i> ดึงตารางล่าสุด`;
+            }
+        });
+
+        // Show parsed sheets previews
+        btnShowPreview.addEventListener('click', () => {
+            if (!fetchedRawCSV) return;
+            const parsedRows = parseCSV(fetchedRawCSV);
+            
+            previewTableBody.innerHTML = parsedRows.slice(0, 30).map(row => {
+                return `
+                    <tr class="hover:bg-slate-50">
+                        ${row.map(cell => `<td class="p-2 border-b border-slate-100">${cell}</td>`).join('')}
+                    </tr>
+                `;
+            }).join('');
+
+            previewModal.classList.remove('hidden');
+        });
+
+        modalPreviewClose.addEventListener('click', () => previewModal.classList.add('hidden'));
+        modalPreviewBtnOk.addEventListener('click', () => previewModal.classList.add('hidden'));
+
+        // Lightweight safe CSV Parsing function
+        function parseCSV(text) {
+            let p = '', c = '', r = [];
+            let q = false;
+            let row = [''];
+            for (let i = 0; i < text.length; i++) {
+                c = text[i];
+                if (c === '"') {
+                    if (q && text[i+1] === '"') { row[row.length-1] += '"'; i++; }
+                    else { q = !q; }
+                } else if (c === ',') {
+                    if (q) { row[row.length-1] += c; }
+                    else { row.push(''); }
+                } else if (c === '\r' || c === '\n') {
+                    if (q) { row[row.length-1] += c; }
+                    else {
+                        if (c === '\r' && text[i+1] === '\n') { i++; }
+                        r.push(row);
+                        row = [''];
+                    }
+                } else {
+                    row[row.length-1] += c;
+                }
+            }
+            if (row.length > 1 || row[0] !== '') { r.push(row); }
+            return r;
+        }
+
+        // Trigger analysis combining Sheets / Paste with Gemini AI
+        btnAnalyze.addEventListener('click', async () => {
+            let dataToAnalyze = "";
+
+            if (currentInputMode === "link") {
+                if (!fetchedRawCSV) {
+                    showError("ยังไม่ได้ดึงตาราง Google Sheets กรุณาระบุลิงก์แชร์ตารางแล้วกด 'ดึงตารางล่าสุด' ก่อนครับ");
+                    return;
+                }
+                dataToAnalyze = fetchedRawCSV;
+            } else {
+                dataToAnalyze = sheetData.value.trim();
+                if (!dataToAnalyze) {
+                    showError("กรุณากรอกตารางข้อมูลดิบก่อนส่งวิเคราะห์ข้อมูล");
+                    return;
+                }
+            }
+
+            hideError();
+            aiLoading.classList.remove('hidden');
+            btnAnalyze.disabled = true;
+
+            try {
+                const detectedShifts = await sendRequestToGemini(dataToAnalyze);
+                
+                if (detectedShifts && Array.isArray(detectedShifts)) {
+                    // Map shifts with random safe IDs and visual starting positions
+                    dutyShifts = detectedShifts.map((shift, idx) => ({
+                        id: 'shift-' + Date.now() + '-' + idx,
+                        date: shift.date,
+                        house: shift.house, // 'house1' or 'house2'
+                        name: shift.name,   // e.g. 'ช8/2'
+                        time: shift.time,   // e.g. '8.00 - 16.00 น.'
+                        offsetX: 0,
+                        offsetY: 0,
+                        x: 0,
+                        y: 0
+                    }));
+
+                    spreadDefaultVisualCoordinates();
+                    updateShiftsListTable();
+                    drawCanvas();
+                    
+                    if (!uploadedImage) {
+                        showSuccessNotification("ประมวลผลเวรสำเร็จ! อย่าลืมอัปโหลดรูปปฏิทินที่ด้านบนเพื่อแสดงผล");
+                    } else {
+                        showSuccessNotification("วิเคราะห์ดึงข้อมูลตารางเวรด้วย Gemini สำเร็จแล้ว!");
+                    }
+                } else {
+                    throw new Error("โครงสร้างข้อมูลเวรที่ได้รับจาก AI ไม่ถูกต้อง");
+                }
+            } catch (err) {
+                showError("ข้อผิดพลาดในการประมวลผล Gemini: " + err.message);
+            } finally {
+                aiLoading.classList.add('hidden');
+                btnAnalyze.disabled = false;
+            }
+        });
+
+        // AI Request function (Supporting Exponential Backoff Retry)
+        async function sendRequestToGemini(rawContent) {
+            const systemInstructions = `You are an expert hospital schedule parser. Your task is to search the entire spreadsheet data or raw copy-paste content and extract all active shifts specifically for the user under TWO possible row names in the same day:
+1. Real Name: "ภก.ปฏิญญา ไวทยกุล"
+2. Nickname: "ปลื้ม"
+
+Rules of extraction:
+1. Ignore any days marked with "X" (this represents holiday/day-off). Only extract actual duty shifts.
+2. For each day (date from 1 to 31), check both the row for "ภก.ปฏิญญา ไวทยกุล" AND the row for "ปลื้ม". If you find shifts in either row (or BOTH rows on the same day), extract them.
+3. For each active shift identified:
+   - Identify the "date" (Day of the month: integer 1 to 31).
+   - Identify the Shift Name (e.g., 'ช8/2', 'บ9/1', 'ด/1', '13-17/2', 'ซ7/2', '917/1', 'ช10/2').
+   - Identify the "house":
+     - If the shift code ends with "/1" or is associated with House 1 (e.g. 'บ9/1', 'ด/1', '917/1', 'ซ8/1'), set "house" to "house1".
+     - If the shift code ends with "/2" or is associated with House 2 (e.g. 'ช8/2', '13-17/2', 'ซ7/2', 'ช10/2', 'ด/2'), set "house" to "house2".
+   - Identify the "time": Look up the specific shift code in column AH (or the time lookup header) and extract the working hours from column AI (e.g., '8.00 - 16.00 น.', '17.00 - 23.00 น.', '23.00 - 7.00 น.'). Make sure it is formatted clearly.
+
+Output MUST strictly be a JSON array of objects with the exact schema below. Do not include any explanations or conversational text.
+[
+  {
+    "date": 1, // integer
+    "house": "house1" | "house2",
+    "name": "ช8/2", // Thai Shift name (Line 1)
+    "time": "8.00 - 16.00 น." // Thai Shift working hours extracted from AH/AI lookups (Line 2)
+  }
+]`;
+
+            const payload = {
+                contents: [{ parts: [{ text: `Here is the raw sheet input:\n${rawContent}` }] }],
+                systemInstruction: { parts: [{ text: systemInstructions }] },
+                generationConfig: {
+                    responseMimeType: "application/json",
+                    responseSchema: {
+                        type: "ARRAY",
+                        items: {
+                            type: "OBJECT",
+                            properties: {
+                                date: { type: "INTEGER" },
+                                house: { type: "STRING", enum: ["house1", "house2"] },
+                                name: { type: "STRING" },
+                                time: { type: "STRING" }
+                            },
+                            required: ["date", "house", "name", "time"]
+                        }
+                    }
+                }
+            };
+
+            const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-09-2025:generateContent?key=${apiKey}`;
+
+            let attempts = 0;
+            const maxAttempts = 5;
+            let delayMs = 1000;
+
+            while (attempts < maxAttempts) {
+                try {
+                    const res = await fetch(endpoint, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify(payload)
+                    });
+
+                    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+
+                    const result = await res.json();
+                    const jsonText = result.candidates?.[0]?.content?.parts?.[0]?.text;
+                    if (!jsonText) throw new Error("Empty candidate string");
+
+                    return JSON.parse(jsonText);
+                } catch (e) {
+                    attempts++;
+                    if (attempts >= maxAttempts) {
+                        throw new Error(`ล้มเหลวหลังจากพยายามส่งข้อมูลหา AI ครบ ${maxAttempts} ครั้ง: ${e.message}`);
+                    }
+                    await new Promise(r => setTimeout(r, delayMs));
+                    delayMs *= 2;
+                }
+            }
+        }
+
+        function showError(msg) {
+            aiError.classList.remove('hidden');
+            errorMessage.textContent = msg;
+        }
+        function hideError() {
+            aiError.classList.add('hidden');
+        }
+
+        function showSuccessNotification(message) {
+            const toast = document.createElement('div');
+            toast.className = 'fixed bottom-4 right-4 bg-emerald-600 text-white px-6 py-3 rounded-xl shadow-lg flex items-center gap-2 z-50 text-sm';
+            toast.innerHTML = `<i class="fa-solid fa-circle-check animate-bounce"></i> <span>${message}</span>`;
+            document.body.appendChild(toast);
+            setTimeout(() => toast.remove(), 4000);
+        }
+
+        // STEP 3: Manage shifts database table
+        function updateShiftsListTable() {
+            if (dutyShifts.length === 0) {
+                shiftsTableBody.innerHTML = `
+                    <tr>
+                        <td colspan="6" class="p-4 text-center text-slate-400 italic">ไม่มีข้อมูลเวรขณะนี้ ลองดึงข้อมูลจาก Google Sheets หรือกดเพิ่มเองได้เลยครับ</td>
+                    </tr>
+                `;
+                return;
+            }
+
+            // Sort by date then house
+            dutyShifts.sort((a, b) => a.date - b.date);
+
+            shiftsTableBody.innerHTML = dutyShifts.map((shift, idx) => {
+                let badgeStyle = "bg-blue-50 text-blue-700 border border-blue-200";
+                let houseText = "บ้าน 1 (/1)";
+                if (shift.house === 'house2') {
+                    badgeStyle = "bg-pink-50 text-pink-700 border border-pink-200";
+                    houseText = "บ้าน 2 (/2)";
+                }
+
+                return `
+                    <tr class="hover:bg-slate-50 transition-colors">
+                        <td class="p-2.5 font-bold text-sm">วันที่ ${shift.date}</td>
+                        <td class="p-2.5">
+                            <span class="px-2.5 py-0.5 rounded text-[10px] font-bold ${badgeStyle}">
+                                ${houseText}
+                            </span>
+                        </td>
+                        <td class="p-2.5 font-bold text-slate-900 text-sm">${shift.name}</td>
+                        <td class="p-2.5 text-slate-700 font-medium">${shift.time}</td>
+                        <td class="p-2.5 font-mono text-slate-400 text-[10px]">
+                            X: ${Math.round(shift.x)}, Y: ${Math.round(shift.y)}
+                        </td>
+                        <td class="p-2.5 text-center flex justify-center gap-2">
+                            <button onclick="editSingleShift(${idx})" class="text-emerald-600 hover:text-emerald-800 p-1 text-sm" title="แก้ไขข้อมูล">
+                                <i class="fa-solid fa-pen"></i>
+                            </button>
+                            <button onclick="removeSingleShift(${idx})" class="text-red-500 hover:text-red-700 p-1 text-sm" title="ลบเวรนี้">
+                                <i class="fa-solid fa-trash-can"></i>
+                            </button>
+                        </td>
+                    </tr>
+                `;
+            }).join('');
+        }
+
+        // Add duty shift manually
+        btnAddShift.addEventListener('click', () => {
+            const currentMaxDate = dutyShifts.length > 0 ? Math.min(31, Math.max(...dutyShifts.map(s => s.date)) + 1) : 1;
+            const brandNewShift = {
+                id: 'shift-' + Date.now(),
+                date: currentMaxDate,
+                house: 'house1',
+                name: 'บ9/1',
+                time: '17.00 - 23.00 น.',
+                offsetX: 0,
+                offsetY: 0,
+                x: calendarWidth ? calendarWidth / 2 : 120,
+                y: calendarHeight ? calendarHeight / 2 : 120
+            };
+            dutyShifts.push(brandNewShift);
+            updateShiftsListTable();
+            drawCanvas();
+        });
+
+        // Reset positions action
+        btnResetPositions.addEventListener('click', () => {
+            spreadDefaultVisualCoordinates();
+            updateShiftsListTable();
+            drawCanvas();
+            showSuccessNotification("รีเซ็ตค่าตำแหน่งเรียบร้อยแล้ว!");
+        });
+
+        // Remove shift
+        window.removeSingleShift = function(index) {
+            dutyShifts.splice(index, 1);
+            updateShiftsListTable();
+            drawCanvas();
+        };
+
+        // Edit Shift details via modal
+        window.editSingleShift = function(index) {
+            editingShiftIndex = index;
+            const shift = dutyShifts[index];
+            modalDate.value = shift.date;
+            modalHouse.value = shift.house;
+            modalName.value = shift.name;
+            modalTime.value = shift.time;
+            editModal.classList.remove('hidden');
+        };
+
+        modalCancel.addEventListener('click', () => {
+            editModal.classList.add('hidden');
+            editingShiftIndex = null;
+        });
+
+        modalSave.addEventListener('click', () => {
+            if (editingShiftIndex !== null) {
+                dutyShifts[editingShiftIndex].date = parseInt(modalDate.value) || 1;
+                dutyShifts[editingShiftIndex].house = modalHouse.value;
+                dutyShifts[editingShiftIndex].name = modalName.value;
+                dutyShifts[editingShiftIndex].time = modalTime.value;
+                
+                // Copy offsets of same date to keep grouped drag intact
+                const targetOffsetX = dutyShifts[editingShiftIndex].offsetX;
+                const targetOffsetY = dutyShifts[editingShiftIndex].offsetY;
+                dutyShifts.forEach(s => {
+                    if (s.date === dutyShifts[editingShiftIndex].date) {
+                        s.offsetX = targetOffsetX;
+                        s.offsetY = targetOffsetY;
+                    }
+                });
+
+                editModal.classList.add('hidden');
+                editingShiftIndex = null;
+                updateShiftsListTable();
+                drawCanvas();
+            }
+        });
+
+        // Drag and Drop implementation
+        function getMouseCoordinates(canvasDom, e) {
+            const bbox = canvasDom.getBoundingClientRect();
+            return {
+                x: (e.clientX - bbox.left) / (bbox.right - bbox.left) * canvasDom.width,
+                y: (e.clientY - bbox.top) / (bbox.bottom - bbox.top) * canvasDom.height
+            };
+        }
+
+        function getTouchCoordinates(canvasDom, touchEvent) {
+            const bbox = canvasDom.getBoundingClientRect();
+            const primaryTouch = touchEvent.touches[0];
+            return {
+                x: (primaryTouch.clientX - bbox.left) / (bbox.right - bbox.left) * canvasDom.width,
+                y: (primaryTouch.clientY - bbox.top) / (bbox.bottom - bbox.top) * canvasDom.height
+            };
+        }
+
+        // Match clicked spot with any existing shift badges.
+        // It returns the clicked shift object.
+        function findCollidingShift(pos) {
+            const fontSz = parseInt(fontSizeInput.value);
+            const shiftBoxHeight = (fontSz * 2.2); // Matching the new blockHeight
+
+            for (let i = dutyShifts.length - 1; i >= 0; i--) {
+                const shift = dutyShifts[i];
+                
+                // Get how many shifts share this exact date to estimate the total hit-test box
+                const sameDateShifts = dutyShifts.filter(s => s.date === shift.date);
+                const count = sameDateShifts.length;
+                const totalH = (shiftBoxHeight * count);
+
+                // Approximate width based on name and time
+                ctx.font = `bold ${fontSz}px 'Sarabun', sans-serif`;
+                const nameW = ctx.measureText(shift.name).width;
+                ctx.font = `normal ${Math.max(10, fontSz - 2)}px 'Sarabun', sans-serif`;
+                const timeW = ctx.measureText(shift.time).width;
+                const maxW = Math.max(nameW, timeW) + 14;
+
+                const toleranceX = maxW / 2 + 10;
+                const toleranceY = totalH / 2 + 10;
+
+                // Hit test around the anchor coordinate (which is shared)
+                if (pos.x >= shift.x - toleranceX && pos.x <= shift.x + toleranceX &&
+                    pos.y >= shift.y - toleranceY && pos.y <= shift.y + toleranceY) {
+                    return shift;
+                }
+            }
+            return null;
+        }
+
+        function dragStarted(position) {
+            const selectedItem = findCollidingShift(position);
+            if (selectedItem) {
+                selectedShiftId = selectedItem.id;
+                isDragging = true;
+                // Calculate drag offset based on its current position
+                dragOffset.x = position.x - selectedItem.x;
+                dragOffset.y = position.y - selectedItem.y;
+            }
+        }
+
+        function dragMoved(position) {
+            if (!isDragging || !selectedShiftId) return;
+            const clickedShift = dutyShifts.find(s => s.id === selectedShiftId);
+            if (clickedShift) {
+                // Calculate original default cell center (without offsets)
+                const dayNum = parseInt(clickedShift.date) || 1;
+                const selectedMonth = parseInt(document.getElementById('calendar-month').value);
+                const selectedYearBE = parseInt(document.getElementById('calendar-year').value);
+                const firstColumnDay = document.getElementById('calendar-first-column').value;
+                const yearAD = selectedYearBE - 543;
+                const firstDayOfWeek = new Date(yearAD, selectedMonth, 1).getDay();
+                
+                let startingDayOffset = 0;
+                if (firstColumnDay === 'sunday') {
+                    startingDayOffset = firstDayOfWeek;
+                } else {
+                    startingDayOffset = (firstDayOfWeek - 1 + 7) % 7;
+                }
+
+                const cols = 7;
+                const rows = 5;
+                const cellW = canvas.width / cols;
+                const cellH = canvas.height / rows;
+
+                const totalIndex = (dayNum - 1) + startingDayOffset;
+                const colIdx = totalIndex % 7;
+                const rowIdx = Math.floor(totalIndex / 7);
+
+                const baseCellCenterX = (colIdx * cellW) + (cellW / 2);
+                const baseCellCenterY = (rowIdx * cellH) + (cellH / 2);
+
+                // Calculate the new relative offsetX / offsetY
+                const targetMouseX = position.x - dragOffset.x;
+                const targetMouseY = position.y - dragOffset.y;
+
+                const newOffsetX = targetMouseX - baseCellCenterX;
+                const newOffsetY = targetMouseY - baseCellCenterY;
+
+                // Update offset for ALL shifts sharing this date to keep them grouped nicely
+                dutyShifts.forEach(s => {
+                    if (s.date === clickedShift.date) {
+                        s.offsetX = newOffsetX;
+                        s.offsetY = newOffsetY;
+                    }
+                });
+                
+                drawCanvas();
+            }
+        }
+
+        function dragEnded() {
+            if (isDragging) {
+                isDragging = false;
+                selectedShiftId = null;
+                updateShiftsListTable();
+            }
+        }
+
+        // Mouse Drag bindings
+        canvas.addEventListener('mousedown', (e) => {
+            const pos = getMouseCoordinates(canvas, e);
+            dragStarted(pos);
+        });
+        canvas.addEventListener('mousemove', (e) => {
+            const pos = getMouseCoordinates(canvas, e);
+            dragMoved(pos);
+        });
+        window.addEventListener('mouseup', dragEnded);
+
+        // Touch Drag bindings
+        canvas.addEventListener('touchstart', (e) => {
+            e.preventDefault();
+            const pos = getTouchCoordinates(canvas, e);
+            dragStarted(pos);
+        }, { passive: false });
+        canvas.addEventListener('touchmove', (e) => {
+            e.preventDefault();
+            const pos = getTouchCoordinates(canvas, e);
+            dragMoved(pos);
+        }, { passive: false });
+        window.addEventListener('touchend', dragEnded);
+
+        // Dbl Click triggers direct edit modal
+        canvas.addEventListener('dblclick', (e) => {
+            const pos = getMouseCoordinates(canvas, e);
+            const targetShift = findCollidingShift(pos);
+            if (targetShift) {
+                const shiftIndex = dutyShifts.findIndex(s => s.id === targetShift.id);
+                if (shiftIndex !== -1) {
+                    editSingleShift(shiftIndex);
+                }
+            }
+        });
+
+        // STEP 4: Export To Image
+        document.getElementById('btn-download-image').addEventListener('click', () => {
+            if (!uploadedImage) {
+                alert("กรุณาอัปโหลดรูปภาพเทมเพลตปฏิทินที่ช่องหมายเลข 1 ก่อนสั่งดาวน์โหลดรูปภาพ");
+                return;
+            }
+            const link = document.createElement('a');
+            link.download = `ปฏิทินเวร_ภก_ปฏิญญา.png`;
+            link.href = canvas.toDataURL('image/png');
+            link.click();
+        });
+
+        // STEP 5: Export to PDF
+        document.getElementById('btn-download-pdf').addEventListener('click', () => {
+            if (!uploadedImage) {
+                alert("กรุณาอัปโหลดรูปภาพเทมเพลตปฏิทินที่ช่องหมายเลข 1 ก่อนสั่งดาวน์โหลดเอกสาร PDF");
+                return;
+            }
+
+            const { jsPDF } = window.jspdf;
+            const pdfDoc = new jsPDF({
+                orientation: calendarWidth > calendarHeight ? 'landscape' : 'portrait',
+                unit: 'px',
+                format: [calendarWidth, calendarHeight]
+            });
+
+            const renderDataURL = canvas.toDataURL('image/jpeg', 0.95);
+            pdfDoc.addImage(renderDataURL, 'JPEG', 0, 0, calendarWidth, calendarHeight);
+            pdfDoc.save(`ปฏิทินเวร_ภก_ปฏิญญา.pdf`);
+        });
+
+    </script>
+</body>
+</html>
