@@ -670,65 +670,41 @@
             });
         }
 
-        // STEP 2: Fetch and Parse Google Sheets CSV
+// STEP 2: Fetch and Parse Google Sheets CSV
         btnFetchSheet.addEventListener('click', async () => {
-            const rawUrl = sheetUrl.value.trim();
-            if (!rawUrl) {
-                alert("กรุณาป้อนลิงก์ Google Sheets ของคุณก่อนทำการดึงข้อมูล");
-                return;
-            }
-
             hideError();
             btnFetchSheet.disabled = true;
             btnFetchSheet.innerHTML = `<i class="fa-solid fa-spinner animate-spin"></i> กำลังดึงข้อมูล...`;
 
             try {
-                // Extract Spreadsheet ID from Google Sheets Share URL
-                const sheetIdPattern = /\/d\/([a-zA-Z0-9-_]+)/;
-                const match = rawUrl.match(sheetIdPattern);
-                if (!match || !match[1]) {
-                    throw new Error("รูปแบบลิงก์ Google Sheets ไม่ถูกต้อง กรุณาใช้ลิงก์ที่คัดลอกมาจากปุ่มแชร์");
-                }
-
-                const spreadsheetId = match[1];
-                const tabName = encodeURIComponent(sheetTabName.value.trim());
-                
-                // Construct CSV Export endpoint URL
-                let exportUrl = `https://docs.google.com/spreadsheets/d/${spreadsheetId}/gviz/tq?tqx=out:csv`;
-                
-                // Try to extract specific GID (Grid ID) from URL if present
-                const gidMatch = rawUrl.match(/[#&]gid=([0-9]+)/) || rawUrl.match(/gid=([0-9]+)/);
-
-                if (tabName) {
-                    exportUrl += `&sheet=${tabName}`;
-                } else if (gidMatch && gidMatch[1]) {
-                    exportUrl += `&gid=${gidMatch[1]}`;
-                }
-
+                // เรียกผ่าน Web App ของคุณโดยตรง เพื่อให้สคริปต์ฝั่งหลังบ้านเป็นตัวไปดึงข้อมูลจากชีทมาให้
                 const response = await fetch("https://script.google.com/macros/s/AKfycbzte2dhKIycS_WaNdhK--j0v4HNEMTI1uK7WTjL1e01-NArLPhfoPR6OnL0xhq1gn8/exec");
+                
                 if (!response.ok) {
-                    throw new Error("ไม่สามารถดาวน์โหลดข้อมูลจากลิงก์ที่ระบุได้ กรุณาตรวจสอบว่าเปิดตั้งค่า 'ทุกคนที่มีลิงก์มีสิทธิ์อ่าน' แล้วหรือไม่");
+                    throw new Error("ไม่สามารถเชื่อมต่อกับ Google Apps Script ได้ กรุณาตรวจสอบการตั้งค่า Deploy");
                 }
 
                 const csvText = await response.text();
-                if (!csvText || csvText.trim().length === 0) {
-                    throw new Error("ตารางเวรที่ได้ไม่มีข้อมูลการทำงาน");
+                
+                // ตรวจสอบเบื้องต้นว่าได้ข้อมูลกลับมาจริงไหม
+                if (!csvText || csvText.trim().length === 0 || csvText.includes("<!DOCTYPE html>")) {
+                    throw new Error("ข้อมูลที่ได้กลับมาไม่ถูกต้อง กรุณาเช็คว่าใน Apps Script ได้เลือกสิทธิ์เป็น 'Everyone' (ทุกคน) หรือยัง");
                 }
 
                 fetchedRawCSV = csvText;
                 
-                // Update interface with visual state
+                // อัปเดตสถานะบนหน้าจอเว็บ
                 const rowsCount = csvText.split('\n').length;
                 previewRowCount.textContent = rowsCount;
                 sheetPreviewBox.classList.remove('hidden');
                 
-                showSuccessNotification("ดึงตารางข้อมูลจาก Google Sheets เรียบร้อยแล้ว!");
+                showSuccessNotification("ดึงตารางข้อมูลจาก Google Sheets ผ่านระบบตัวกลางสำเร็จแล้ว!");
             } catch (err) {
-                showError("เกิดข้อผิดพลาดในการโหลดชีท: " + err.message);
+                showError("เกิดข้อผิดพลาด: " + err.message);
                 sheetPreviewBox.classList.add('hidden');
             } finally {
                 btnFetchSheet.disabled = false;
-                btnFetchSheet.innerHTML = `<i class="fa-solid fa-cloud-arrow-down"></i> ดึงตารางล่าสุด`;
+                btnFetchSheet.innerHTML = `<i class="fa-cloud-arrow-down fa-solid"></i> ดึงตารางล่าสุด`;
             }
         });
 
